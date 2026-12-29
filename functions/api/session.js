@@ -15,7 +15,11 @@ export async function onRequestGet({ request, env }) {
     });
   } catch (error) {
     console.error('Session configuration error:', error.message);
-    return jsonResponse({ error: 'Server authentication is not configured correctly.' }, 503);
+    return jsonResponse({
+      configured: false,
+      error: 'Server authentication is not configured correctly.',
+      issues: Array.isArray(error.issues) ? error.issues : ['Runtime configuration: invalid'],
+    }, 503);
   }
 }
 

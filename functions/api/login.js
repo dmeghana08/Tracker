@@ -40,7 +40,10 @@ export async function onRequestPost({ request, env }) {
     config = getRuntimeConfig(env);
   } catch (error) {
     console.error('Login configuration error:', error.message);
-    return jsonResponse({ error: 'Server authentication is not configured correctly.' }, 503);
+    return jsonResponse({
+      error: 'Server authentication is not configured correctly.',
+      issues: Array.isArray(error.issues) ? error.issues : ['Runtime configuration: invalid'],
+    }, 503);
   }
   if (!config.configured) return jsonResponse({ error: 'Login is not configured.' }, 503);
   if (!isSameOrigin(request)) return jsonResponse({ error: 'Request origin is not allowed.' }, 403);

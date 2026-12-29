@@ -73,7 +73,13 @@
       return;
     }
     if (!response.ok) {
-      showSetupMessage('Cloud login is not configured. Add APP_PASSCODE, SESSION_SECRET, SUPABASE_URL, and SUPABASE_SERVICE_ROLE_KEY in Cloudflare Pages settings, then redeploy.');
+      try {
+        const result = await response.json();
+        const issues = Array.isArray(result.issues) ? result.issues.join(' ') : '';
+        showSetupMessage(`Cloud login configuration issue: ${issues || 'Runtime settings could not be validated.'} Secret values are hidden.`);
+      } catch {
+        showSetupMessage('Cloud login is not configured. Review APP_PASSCODE, SESSION_SECRET, SUPABASE_URL, and SUPABASE_SERVICE_ROLE_KEY, then redeploy.');
+      }
       return;
     }
 

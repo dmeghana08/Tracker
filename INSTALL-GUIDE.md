@@ -73,6 +73,8 @@ Deploy through **Cloudflare Pages + Supabase** to enable the six-digit login and
    - `SESSION_SECRET`: a random secret of at least 32 bytes, stored as a secret. Generate one with `openssl rand -base64 32`.
 3. Redeploy. Once all four settings and the Supabase SQL function are in place, the app will prompt for the passcode on a new session, then sync one shared `primary` vault through authenticated Pages Functions. The signed login session lasts 12 hours, so a valid session will not see the prompt again until it expires. Without the settings the app shows a setup message instead of opening without authentication. Login attempts are limited to five per IP per minute using the Supabase function above. This setup is for a single-owner app, not separate user accounts. The service-role key is never sent to the browser; do not put it in `app.js`, `index.html`, or a public `config.js`.
 
+To diagnose configuration without exposing secret values, open `https://<project>.pages.dev/api/session`. The response identifies missing or invalid variable names. A correct, logged-out configuration should return `{"configured":true,"authenticated":false}`.
+
 The login is rate-limited to five attempts per minute per IP, and sessions expire after 12 hours. A six-digit code has limited entropy; use a unique code and do not reuse it elsewhere.
 
 ## Step 2 — Install on Each Apple Device

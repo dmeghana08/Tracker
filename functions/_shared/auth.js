@@ -11,16 +11,30 @@ export function getRuntimeConfig(env) {
   const hasAnyConfig = CONFIG_KEYS.some((key) => Boolean(env[key]));
   if (!hasAnyConfig) return { configured: false };
 
-  if (CONFIG_KEYS.some((key) => !env[key])) {
-    throw new Error('Required authentication or database configuration is missing.');
+  const missing = CONFIG_KEYS.filter((key) => !env[key]);
+  if (missing.length) {
+    const error = new Error(`Missing runtime configuration: ${missing.join(', ')}`);
+    error.issues = missing.map((key) => `${key}: missing`);
+    throw error;
   }
   if (!/^\d{6}$/.test(env.APP_PASSCODE)) {
-    throw new Error('APP_PASSCODE must contain exactly six digits.');
+    const error = new Error('APP_PASSCODE must contain exactly six digits.');
+    error.issues = ['APP_PASSCODE: invalid'];
+    throw error;
   }
   if (new TextEncoder().encode(env.SESSION_SECRET).length < 32) {
-    throw new Error('SESSION_SECRET must be at least 32 bytes.');
+    const error = new Error('SESSION_SECRET must be at least 32 bytes.');
+    error.issues = ['SESSION_SECRET: invalid'];
+    throw error;
   }
-  const databaseUrl = new URL(env.SUPABASE_URL);
+  let databaseUrl;
+  try {
+    databaseUrl = new URL(env.SUPABASE_URL);
+  } catch {
+    const error = new Error('SUPABASE_URL must be an HTTPS project URL.');
+    error.issues = ['SUPABASE_URL: invalid'];
+    throw error;
+  }
   if (
     databaseUrl.protocol !== 'https:'
     || !databaseUrl.hostname.endsWith('.supabase.co')
@@ -28,7 +42,9 @@ export function getRuntimeConfig(env) {
     || databaseUrl.username
     || databaseUrl.password
   ) {
-    throw new Error('SUPABASE_URL must be an HTTPS project URL.');
+    const error = new Error('SUPABASE_URL must be an HTTPS project URL.');
+    error.issues = ['SUPABASE_URL: invalid'];
+    throw error;
   }
 
   return {

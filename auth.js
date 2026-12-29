@@ -5,7 +5,6 @@
   const passcodeInput = document.getElementById('passcode');
   const loginButton = document.getElementById('loginButton');
   const errorMessage = document.getElementById('authError');
-  const continueLocalButton = document.getElementById('continueLocal');
   let appLoaded = false;
 
   function loadApp(syncEnabled) {
@@ -19,12 +18,11 @@
     document.body.appendChild(script);
   }
 
-  function showLocalFallback(message) {
+  function showSetupMessage(message) {
     errorMessage.textContent = message;
     form.querySelector('label').hidden = true;
     passcodeInput.hidden = true;
     loginButton.hidden = true;
-    continueLocalButton.hidden = false;
     gate.hidden = false;
   }
 
@@ -33,12 +31,9 @@
     form.querySelector('label').hidden = false;
     passcodeInput.hidden = false;
     loginButton.hidden = false;
-    continueLocalButton.hidden = true;
     gate.hidden = false;
     passcodeInput.focus();
   }
-
-  continueLocalButton.addEventListener('click', () => loadApp(false));
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -68,24 +63,24 @@
     try {
       response = await fetch('./api/session', { credentials: 'same-origin', cache: 'no-store' });
     } catch (error) {
-      console.warn('Session service unavailable; starting in local-only mode.', error);
-      loadApp(false);
+      console.error('Cloudflare login service is unavailable.', error);
+      showSetupMessage('Could not reach the Cloudflare login service. Check your connection, then reload this page.');
       return;
     }
 
     if (response.status === 404) {
-      loadApp(false);
+      showSetupMessage('The Cloudflare login function is missing. Redeploy this repository as a Cloudflare Pages project with its Functions enabled.');
       return;
     }
     if (!response.ok) {
-      showLocalFallback('Cloud login is unavailable. Check the Cloudflare function and environment settings.');
+      showSetupMessage('Cloud login is not configured. Add APP_PASSCODE, SESSION_SECRET, SUPABASE_URL, and SUPABASE_SERVICE_ROLE_KEY in Cloudflare Pages settings, then redeploy.');
       return;
     }
 
     try {
       const session = await response.json();
       if (!session.configured) {
-        loadApp(false);
+        showSetupMessage('Set APP_PASSCODE to your six-digit login PIN and add SESSION_SECRET, SUPABASE_URL, and SUPABASE_SERVICE_ROLE_KEY in Cloudflare Pages settings, then redeploy.');
       } else if (session.authenticated) {
         loadApp(true);
       } else {
@@ -93,7 +88,7 @@
       }
     } catch (error) {
       console.error('Could not read the session response.', error);
-      showLocalFallback('Cloud login could not be checked. Continue locally or retry after checking the deployment.');
+      showSetupMessage('Cloud login could not be checked. Review the Cloudflare Pages function settings and reload.');
     }
   }
 

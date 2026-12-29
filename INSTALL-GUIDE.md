@@ -4,9 +4,7 @@ Because Apple restricts direct App Store app installs from outside a Mac + Xcode
 
 ## Step 1 — Put the App Online
 
-For **local-only storage**, deploy the static files to any static host.
-
-For **Cloudflare + Supabase sync**:
+Deploy through **Cloudflare Pages + Supabase** to enable the six-digit login and synced vault:
 1. In Cloudflare, create a **Workers & Pages → Pages** project and connect this GitHub repository.
 2. Use no build command and set the output directory to `.`. Keep the included `wrangler.toml` for the Pages build configuration; Pages automatically deploys the files under `functions/`.
 3. Use the `https://<project>.pages.dev` address; a custom domain is not required.
@@ -71,9 +69,9 @@ For **Cloudflare + Supabase sync**:
 2. In the Cloudflare Pages project settings, add these values for **Production** (and Preview if needed):
    - `SUPABASE_URL`: the Supabase project URL.
    - `SUPABASE_SERVICE_ROLE_KEY`: the Supabase service-role key, stored as a secret.
-   - `APP_PASSCODE`: your six-digit login code, stored as a secret.
+   - `APP_PASSCODE`: choose your six-digit login PIN and store it as a secret. This is the app's only PIN; it is not stored in the repository and has no hardcoded default.
    - `SESSION_SECRET`: a random secret of at least 32 bytes, stored as a secret. Generate one with `openssl rand -base64 32`.
-3. Redeploy. The app will prompt for the passcode, then sync one shared `primary` vault through authenticated Pages Functions. Login attempts are limited to five per IP per minute using the Supabase function above. This setup is for a single-owner app, not separate user accounts. The service-role key is never sent to the browser; do not put it in `app.js`, `index.html`, or a public `config.js`.
+3. Redeploy. Once all four settings and the Supabase SQL function are in place, the app will prompt for the passcode on a new session, then sync one shared `primary` vault through authenticated Pages Functions. The signed login session lasts 12 hours, so a valid session will not see the prompt again until it expires. Without the settings the app shows a setup message instead of opening without authentication. Login attempts are limited to five per IP per minute using the Supabase function above. This setup is for a single-owner app, not separate user accounts. The service-role key is never sent to the browser; do not put it in `app.js`, `index.html`, or a public `config.js`.
 
 The login is rate-limited to five attempts per minute per IP, and sessions expire after 12 hours. A six-digit code has limited entropy; use a unique code and do not reuse it elsewhere.
 
@@ -95,7 +93,7 @@ The login is rate-limited to five attempts per minute per IP, and sessions expir
 2. **Chrome / Edge:** Click the **Install Berry Life OS** icon in the right side of the address bar (or the **Install App** button inside the app sidebar).
 
 ## Your Data & Privacy
-- In local-only mode, data is stored in the browser on that device. With Cloudflare sync configured, app records are also stored in the Supabase `single_vault` table. Uploaded photos remain in IndexedDB on each device.
-- Finance and Health have an in-app PIN lock (default `1234`; change it in settings). That PIN is a local UI lock, not encryption. The six-digit login passcode protects access to the cloud sync API; it is separate from the in-app PIN.
+- The six-digit `APP_PASSCODE` is the only PIN. There is no separate in-app PIN. App records are stored in the Supabase `single_vault` table and in browser storage; uploaded photos remain in IndexedDB on each device.
+- The login protects the app interface and cloud API, but browser storage is not encrypted. Anyone with access to the unlocked browser profile can inspect its local data.
 - To move data manually, use **Export & Settings → Full JSON Backup** and restore it on the other device.
 - Export to **CSV**, **Excel (`.xls`)**, or **Print / Save PDF** anytime.

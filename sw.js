@@ -1,4 +1,4 @@
-const CACHE_NAME = 'berry-life-os-v3';
+const CACHE_NAME = 'berry-life-os-v4';
 const ASSETS = [
   './',
   './index.html',

@@ -98,14 +98,14 @@
     { id: 'projects',  label: 'Projects & Goals', icon: 'target', db: 'projects', group: 'Productivity', color: '#8A2959' },
     { id: 'habits',    label: 'Habits', icon: 'flame', db: 'habits', group: 'Productivity', color: '#C74B7D' },
     { id: 'journal',   label: 'Journal & Notes', icon: 'book', db: 'journal', group: 'Productivity', color: '#7D5482' },
-    { id: 'finance',   label: 'Finance', icon: 'wallet', db: 'finance', group: 'Private', private: true, color: '#2F7555' },
-    { id: 'health',    label: 'Health', icon: 'heart', db: 'health', group: 'Private', private: true, color: '#B42348' },
+    { id: 'finance',   label: 'Finance', icon: 'wallet', db: 'finance', group: 'Private', color: '#2F7555' },
+    { id: 'health',    label: 'Health', icon: 'heart', db: 'health', group: 'Private', color: '#B42348' },
     { id: 'fitness',   label: 'Fitness & Body', icon: 'dumbbell', db: 'fitness', group: 'Wellness', color: '#C45379' },
     { id: 'nutrition', label: 'Nutrition', icon: 'apple', db: 'nutrition', group: 'Wellness', color: '#AE681E' },
     { id: 'selfcare',  label: 'Self-Care', icon: 'sparkle', db: 'selfcare', group: 'Wellness', color: '#D86492' },
     { id: 'inventory', label: 'Inventory & Wishlist', icon: 'bag', db: 'inventory', group: 'Lifestyle', color: '#9E4C72' },
     { id: 'homepets',  label: 'Home & Pets', icon: 'leaf', db: 'homepets', group: 'Lifestyle', color: '#4E7D5E' },
-    { id: 'settings',  label: 'Config & Settings', icon: 'settings', db: null, group: 'System', private: true },
+    { id: 'settings',  label: 'Config & Settings', icon: 'settings', db: null, group: 'System' },
   ];
 
   const DB_LABELS = {
@@ -164,8 +164,6 @@
         userName: '',
         currencySymbol: '₹',
         periodOverride: 'auto',
-        pin: '1234',
-        privacyLocked: true,
         deviceId: getOrCreateDeviceId(),
         updatedAt: now,
         lastSaved: now,
@@ -267,7 +265,8 @@
     if (!Array.isArray(mergedMeta.widgets) || !mergedMeta.widgets.length) {
       mergedMeta.widgets = JSON.parse(JSON.stringify(DEFAULT_WIDGETS));
     }
-    if (!mergedMeta.pin) mergedMeta.pin = '1234';
+    delete mergedMeta.pin;
+    delete mergedMeta.privacyLocked;
     const dbs = {};
     for (const k of Object.keys(base.dbs)) {
       dbs[k] = { ...base.dbs[k], ...((raw.dbs && raw.dbs[k]) || {}) };
@@ -291,7 +290,6 @@
 
   function buildSnapshotPayload(currentState) {
     const copy = JSON.parse(JSON.stringify(currentState));
-    delete copy.meta.pin;
     copy.snapshotMeta = { schema: 1, exportedAt: new Date().toISOString(), deviceId: getOrCreateDeviceId() };
     return copy;
   }
@@ -321,8 +319,6 @@
     }
 
     const merged = buildEmptyState();
-    const localPin = local.meta.pin;
-    const localLocked = local.meta.privacyLocked;
     const remoteNewer = Date.parse(remote.meta.updatedAt || 0) > Date.parse(local.meta.updatedAt || 0);
     merged.meta = {
       ...local.meta,
@@ -332,8 +328,6 @@
         periodOverride: remote.meta.periodOverride ?? local.meta.periodOverride,
         theme: remote.meta.theme ?? local.meta.theme,
       } : {}),
-      pin: localPin,
-      privacyLocked: localLocked,
       deviceId: getOrCreateDeviceId(),
       updatedAt: new Date().toISOString(),
     };
@@ -418,14 +412,10 @@
       if (!response.ok) throw new Error(`Request failed (${response.status})`);
       const data = await response.json();
 
-      const localPin = state.meta.pin || '1234';
-      const localLocked = state.meta.privacyLocked;
       if (data?.stateJson) {
         sbApplyingRemote = true;
         try {
           state = mergeStates(state, data.stateJson);
-          state.meta.pin = localPin;
-          state.meta.privacyLocked = localLocked;
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } finally {
           sbApplyingRemote = false;
@@ -521,7 +511,6 @@
   };
 
   const getPeriod = () => state.meta.periodOverride === 'auto' ? detectPeriod() : state.meta.periodOverride;
-  const isLocked = () => !!state.meta.privacyLocked && !!state.meta.pin;
   const fmtCurrency = (n) => {
     const sym = state.meta.currencySymbol || '₹';
     const num = Number(n) || 0;
@@ -543,7 +532,6 @@
   ===================================================================== */
   function getProjectedEvents() {
     const evts = [];
-    const locked = isLocked();
 
     state.dbs.calendar.events.forEach(e => evts.push({ id: e.id, ownerDb: 'calendar', ownerRoute: 'calendar', date: e.date, time: e.time || '09:00', title: e.title, sub: e.category || 'Event', color: '#8A2959', done: false, private: false }));
     state.dbs.tasks.items.forEach(x => { if (x.due) evts.push({ id: x.id, ownerDb: 'tasks', ownerRoute: 'tasks', date: x.due, time: x.time || '10:00', title: x.title, sub: `Priority: ${x.priority}`, color: '#B8336A', done: x.status === 'done', private: false }); });
@@ -558,13 +546,11 @@
       }
     });
 
-    if (!locked) {
-      state.dbs.finance.bills.forEach(b => { if (b.due) evts.push({ id: b.id, ownerDb: 'finance', ownerRoute: 'finance', date: b.due, time: '10:00', title: `Bill Due: ${b.title}`, sub: fmtCurrency(b.amount), color: '#2F7555', done: b.paid, private: true }); });
-      state.dbs.health.appointments.forEach(a => { if (a.date) evts.push({ id: a.id, ownerDb: 'health', ownerRoute: 'health', date: a.date, time: a.time || '10:30', title: a.title, sub: a.doctor || '', color: '#B42348', done: false, private: true }); });
-      if (state.dbs.health.cycle.lastPeriodStart && state.dbs.health.cycle.avgCycleLen) {
-        const nextPeriod = addDaysISO(state.dbs.health.cycle.lastPeriodStart, Number(state.dbs.health.cycle.avgCycleLen));
-        evts.push({ id: 'cyc_pred', ownerDb: 'health', ownerRoute: 'health', date: nextPeriod, time: '08:00', title: 'Predicted Cycle Start', sub: `${state.dbs.health.cycle.avgCycleLen}-day cycle estimate`, color: '#B42348', done: false, private: true });
-      }
+    state.dbs.finance.bills.forEach(b => { if (b.due) evts.push({ id: b.id, ownerDb: 'finance', ownerRoute: 'finance', date: b.due, time: '10:00', title: `Bill Due: ${b.title}`, sub: fmtCurrency(b.amount), color: '#2F7555', done: b.paid, private: true }); });
+    state.dbs.health.appointments.forEach(a => { if (a.date) evts.push({ id: a.id, ownerDb: 'health', ownerRoute: 'health', date: a.date, time: a.time || '10:30', title: a.title, sub: a.doctor || '', color: '#B42348', done: false, private: true }); });
+    if (state.dbs.health.cycle.lastPeriodStart && state.dbs.health.cycle.avgCycleLen) {
+      const nextPeriod = addDaysISO(state.dbs.health.cycle.lastPeriodStart, Number(state.dbs.health.cycle.avgCycleLen));
+      evts.push({ id: 'cyc_pred', ownerDb: 'health', ownerRoute: 'health', date: nextPeriod, time: '08:00', title: 'Predicted Cycle Start', sub: `${state.dbs.health.cycle.avgCycleLen}-day cycle estimate`, color: '#B42348', done: false, private: true });
     }
     return evts.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   }
@@ -636,11 +622,11 @@
       <button data-action="open-quickadd" class="btn-primary w-full py-2.5 px-3 flex items-center justify-center gap-2 text-[13.5px]">${icon('plus', 16)} <span>Quick Add</span></button>
       <nav class="flex flex-col gap-4 flex-1">
         ${groups.map(g => `<div>
-          <div class="px-3 mb-1.5 text-[12px] font-semibold uppercase tracking-wider flex items-center justify-between" style="color:var(--ink-faint)"><span>${g}</span>${(g === 'Private' || g === 'System') ? icon(isLocked() ? 'lock' : 'unlock', 12) : ''}</div>
+          <div class="px-3 mb-1.5 text-[12px] font-semibold uppercase tracking-wider" style="color:var(--ink-faint)"><span>${g}</span></div>
           <div class="flex flex-col gap-0.5">
             ${MODULES.filter(m => m.group === g).map(m => `
               <button class="nav-item ${ui.route === m.id ? 'active' : ''}" data-action="nav" data-route="${m.id}">
-                ${icon(m.icon, 16)}<span class="truncate flex-1">${m.label}</span>${m.private && isLocked() ? icon('lock', 13) : ''}
+                ${icon(m.icon, 16)}<span class="truncate flex-1">${m.label}</span>
               </button>
             `).join('')}
           </div>
@@ -648,7 +634,7 @@
       </nav>
       <div class="card-soft p-3 text-[12px]" style="color:var(--ink-muted)">
         <div class="flex items-center justify-between font-semibold mb-0.5" style="color:var(--ink)"><span>${icon('shield', 14)} Vault</span><span class="chip ${isOnline ? 'chip-sage' : 'chip-amber'}">${isOnline ? 'Online' : 'Offline'}</span></div>
-        <div>PIN stays local · ${esc(state.meta.currencySymbol || '₹')}</div>
+        <div>Protected by Cloudflare login · ${esc(state.meta.currencySymbol || '₹')}</div>
       </div>
     `;
   }
@@ -662,7 +648,6 @@
           <div class="font-display font-bold text-[18px] md:text-[20px] truncate">${esc(activeMod.label)}</div>
         </div>
         <div class="flex items-center gap-1.5 md:gap-2">
-          <button data-action="toggle-lock" class="${isLocked() ? 'btn-soft' : 'btn-outline'} px-2.5 py-1.5 text-[12.5px] flex items-center gap-1.5">${icon(isLocked() ? 'lock' : 'unlock', 14)}<span class="hidden md:inline">${isLocked() ? 'Locked' : 'Unlocked'}</span></button>
           <button data-action="toggle-theme" class="btn-outline p-1.5">${icon(state.meta.theme === 'blush' ? 'moon' : 'sun', 16)}</button>
           <button data-action="open-quickadd" class="btn-primary mobile-only p-1.5">${icon('plus', 18)}</button>
         </div>
@@ -681,10 +666,6 @@
     document.getElementById('mobileNav').innerHTML = `<div class="grid grid-cols-5 gap-1">${items.map(it => `<button data-action="${it.id === '__more' ? 'open-mobile-more' : 'nav'}" data-route="${it.id}" class="flex flex-col items-center gap-0.5 py-1.5 rounded-xl" style="color:${ui.route === it.id ? 'var(--berry)' : 'var(--ink-muted)'}">${icon(it.icon, 19)}<span class="text-[12px]">${it.label}</span></button>`).join('')}</div>`;
   }
 
-  function renderLockedGate(name) {
-    return `<div class="card p-10 text-center max-w-md mx-auto mt-6 space-y-4"><div class="w-14 h-14 rounded-2xl mx-auto flex items-center justify-center" style="background:var(--berry-soft);color:var(--berry)">${icon('lock', 26)}</div><h2 class="font-display font-bold text-[22px]">${esc(name)} is Locked</h2><button data-action="toggle-lock" class="btn-primary px-5 py-2.5 text-[13.5px]">Unlock with PIN</button></div>`;
-  }
-
   function renderDashboard() {
     const t = todayISO();
     const tasksToday = state.dbs.tasks.items.filter(x => x.due === t);
@@ -697,8 +678,8 @@
           <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4">
             <div class="card p-3.5"><div class="text-[12px]" style="color:var(--ink-faint)">Tasks Today</div><div class="text-[20px] font-bold num">${tasksToday.filter(x=>x.status==='done').length}/${tasksToday.length}</div></div>
             <div class="card p-3.5"><div class="text-[12px]" style="color:var(--ink-faint)">Water</div><div class="text-[20px] font-bold num">${state.dbs.nutrition.waterTodayMl || 0} ml</div></div>
-            <div class="card p-3.5"><div class="text-[12px]" style="color:var(--ink-faint)">Month Spend</div><div class="text-[20px] font-bold num">${isLocked() ? '••' : fmtCurrency(fs.expenses)}</div></div>
-            <div class="card p-3.5"><div class="text-[12px]" style="color:var(--ink-faint)">Cycle</div><div class="text-[20px] font-bold num">${isLocked() ? '••' : (cyc.configured ? `Day ${cyc.dayOfCycle}` : 'Not set')}</div></div>
+            <div class="card p-3.5"><div class="text-[12px]" style="color:var(--ink-faint)">Month Spend</div><div class="text-[20px] font-bold num">${fmtCurrency(fs.expenses)}</div></div>
+            <div class="card p-3.5"><div class="text-[12px]" style="color:var(--ink-faint)">Cycle</div><div class="text-[20px] font-bold num">${cyc.configured ? `Day ${cyc.dayOfCycle}` : 'Not set'}</div></div>
           </div>
         </section>
         <div class="grid md:grid-cols-2 gap-4">
@@ -721,28 +702,22 @@
   }
 
   function renderFinance() {
-    if (isLocked()) return renderLockedGate('Finance');
     const fs = computeFinanceStats();
     const f = state.dbs.finance;
     return `<div class="space-y-4"><div class="grid grid-cols-2 lg:grid-cols-3 gap-3"><div class="card p-4"><div class="text-[12px]" style="color:var(--ink-faint)">Net Worth</div><div class="text-[22px] font-bold num">${fmtCurrency(fs.netWorth)}</div></div><div class="card p-4"><div class="text-[12px]" style="color:var(--ink-faint)">Income</div><div class="text-[22px] font-bold num" style="color:var(--sage)">${fmtCurrency(fs.income)}</div></div><div class="card p-4"><div class="text-[12px]" style="color:var(--ink-faint)">Expenses</div><div class="text-[22px] font-bold num" style="color:var(--crimson)">${fmtCurrency(fs.expenses)}</div></div></div><div class="card p-5"><form data-submit="add-finance" class="grid md:grid-cols-12 gap-2.5"><select name="type" class="input md:col-span-2"><option value="expense">Expense</option><option value="income">Income</option></select><input name="title" required class="input md:col-span-4" placeholder="Description" /><input name="amount" type="number" min="1" required class="input md:col-span-2" placeholder="Amount" /><select name="category" class="input md:col-span-3">${(f.categories||DEFAULT_FINANCE_CATEGORIES).map(c=>`<option>${esc(c)}</option>`).join('')}</select><button class="btn-primary md:col-span-1 py-2 text-[13px]">Add</button></form></div><div class="card p-5 space-y-2">${f.transactions.map(tx=>`<div class="flex justify-between p-2.5 rounded-xl border" style="background:var(--bg-soft);border-color:var(--border)"><div><div class="font-medium text-[13.5px]">${esc(tx.title)}</div><div class="text-[12px]" style="color:var(--ink-faint)">${fmtDate(tx.date)} · ${esc(tx.category||'')}</div></div><span class="font-bold num">${tx.type==='income'?'+':'-'}${fmtCurrency(tx.amount)}</span></div>`).join('')}</div></div>`;
   }
 
   function renderSettings() {
-    if (isLocked()) return renderLockedGate('Config & Settings');
     const f = state.dbs.finance;
     return `
       <div class="space-y-4">
         <div class="grid lg:grid-cols-2 gap-4">
           <div class="card p-5 space-y-3">
-            <h2 class="font-display font-bold text-[19px]">General & Privacy Config</h2>
+            <h2 class="font-display font-bold text-[19px]">General Preferences</h2>
             <form data-submit="save-prefs" class="space-y-3">
               <div class="grid grid-cols-2 gap-2.5">
                 <div><label class="text-[12px] font-semibold">Your Name</label><input name="userName" value="${esc(state.meta.userName)}" class="input mt-1" /></div>
                 <div><label class="text-[12px] font-semibold">Currency</label><input name="currencySymbol" value="${esc(state.meta.currencySymbol || '₹')}" maxlength="4" class="input mt-1" /></div>
-              </div>
-              <div class="grid grid-cols-2 gap-2.5">
-                <div><label class="text-[12px] font-semibold">Current PIN (to change)</label><input name="currentPin" type="password" inputmode="numeric" maxlength="8" placeholder="Required to change" class="input mt-1 num" /></div>
-                <div><label class="text-[12px] font-semibold">New PIN</label><input name="pin" type="password" inputmode="numeric" maxlength="8" placeholder="Leave blank to keep" class="input mt-1 num" /></div>
               </div>
               <div><label class="text-[12px] font-semibold">Time-of-Day Mode</label><select name="periodOverride" class="input mt-1"><option value="auto" ${state.meta.periodOverride==='auto'?'selected':''}>Automatic</option><option value="morning" ${state.meta.periodOverride==='morning'?'selected':''}>Morning</option><option value="afternoon" ${state.meta.periodOverride==='afternoon'?'selected':''}>Afternoon</option><option value="evening" ${state.meta.periodOverride==='evening'?'selected':''}>Evening</option></select></div>
               <button class="btn-primary px-4 py-2 text-[13px]">Save Preferences</button>
@@ -754,7 +729,7 @@
               <button data-action="export-csv" class="btn-soft py-2.5 px-3 text-[13px]">Export CSV</button>
               <button data-action="export-excel" class="btn-soft py-2.5 px-3 text-[13px]">Export Excel</button>
               <button data-action="export-pdf" class="btn-soft py-2.5 px-3 text-[13px]">Print / PDF</button>
-              <button data-action="export-json" class="btn-primary py-2.5 px-3 text-[13px]">JSON Backup (No PIN)</button>
+              <button data-action="export-json" class="btn-primary py-2.5 px-3 text-[13px]">JSON Backup</button>
             </div>
             <div class="pt-2 border-t flex flex-wrap gap-2" style="border-color:var(--border)">
               <label class="btn-outline px-3 py-2 text-[12.5px] cursor-pointer">Restore & Merge JSON<input id="restoreFile" type="file" accept=".json" class="hidden" /></label>
@@ -776,7 +751,6 @@
 
   function renderGenericModule(route) {
     const mod = MODULES.find(m => m.id === route) || MODULES[0];
-    if (mod.private && isLocked()) return renderLockedGate(mod.label);
     return `<div class="card p-6 space-y-2"><h2 class="font-display font-bold text-[20px]">${esc(mod.label)}</h2><p class="text-[13.5px]" style="color:var(--ink-muted)">Use Quick Add or Config & Settings to manage data in this module.</p></div>`;
   }
 
@@ -848,10 +822,6 @@
     openModal(`<div class="flex justify-between items-center mb-3"><h3 class="font-display font-bold text-[20px]">Quick Add</h3><button data-action="close-modal" class="btn-ghost p-1">${icon('x',18)}</button></div><form data-submit="ai-capture" class="space-y-3"><textarea name="text" rows="3" required class="input" placeholder="E.g. Spent ₹450 on groceries today"></textarea><button class="btn-primary w-full py-2.5 text-[13.5px]">Save</button></form>`);
   }
 
-  function openPinUnlock() {
-    openModal(`<div class="flex justify-between items-center mb-3"><h3 class="font-display font-bold text-[19px]">Unlock Private Vault</h3><button data-action="close-modal" class="btn-ghost p-1">${icon('x',18)}</button></div><form data-submit="unlock-pin" class="space-y-3"><input name="pin" type="password" inputmode="numeric" autofocus required class="input text-center text-[20px] tracking-[0.4em] num" placeholder="••••" /><button class="btn-primary w-full py-2.5 text-[13.5px]">Unlock</button></form>`, 'max-w-xs');
-  }
-
   function openMobileMore() {
     openModal(`<div class="flex justify-between items-center mb-3"><h3 class="font-display font-bold text-[19px]">All Modules</h3><button data-action="close-modal" class="btn-ghost p-1">${icon('x',18)}</button></div><div class="grid grid-cols-2 gap-2">${MODULES.map(m => `<button data-action="search-jump" data-route="${m.id}" class="p-3 rounded-xl border flex items-center gap-2 text-left" style="background:var(--bg-soft);border-color:var(--border)">${icon(m.icon,16)}<span class="text-[13px] truncate">${m.label}</span></button>`).join('')}</div>`);
   }
@@ -868,11 +838,6 @@
     if (act === 'nav') { ui.route = btn.dataset.route; return renderAll(); }
     if (act === 'search-jump') { closeModal(); ui.route = btn.dataset.route; return renderAll(); }
     if (act === 'toggle-theme') { state.meta.theme = state.meta.theme === 'blush' ? 'velvet' : 'blush'; saveState(); return renderAll(); }
-    if (act === 'toggle-lock') {
-      if (isLocked()) return openPinUnlock();
-      state.meta.privacyLocked = true; saveState(); renderAll(); toast('Locked');
-      return;
-    }
     if (act === 'open-quickadd') return openQuickAdd();
     if (act === 'open-mobile-more') return openMobileMore();
     if (act === 'toggle-task') {
@@ -883,7 +848,6 @@
       state.dbs.tasks.items = state.dbs.tasks.items.filter(i => i.id !== btn.dataset.id);
       saveState(); renderAll();
     } else if (['export-csv','export-excel','export-json','export-pdf','clear-all-data'].includes(act)) {
-      if (isLocked()) { toast('Unlock with PIN first', 'warn'); return; }
       if (act === 'export-csv') exportCSV();
       else if (act === 'export-excel') exportExcel();
       else if (act === 'export-json') exportJSON();
@@ -919,25 +883,11 @@
       const cats = val('categories').split(',').map(s => s.trim()).filter(Boolean);
       if (cats.length) state.dbs.finance.categories = cats;
       saveState(); renderAll(); toast('Finance config saved');
-    } else if (kind === 'unlock-pin') {
-      if (val('pin') === state.meta.pin) { state.meta.privacyLocked = false; saveState(); closeModal(); renderAll(); toast('Unlocked'); }
-      else toast('Incorrect PIN', 'warn');
     } else if (kind === 'save-prefs') {
       state.meta.userName = val('userName');
       state.meta.currencySymbol = val('currencySymbol') || '₹';
       state.meta.periodOverride = val('periodOverride') || 'auto';
-      const newPin = val('pin');
-      const currentPin = val('currentPin');
-      if (newPin) {
-        if (state.meta.pin && currentPin !== state.meta.pin) {
-          toast('Current PIN is incorrect — PIN not changed', 'warn');
-          return;
-        }
-        state.meta.pin = newPin;
-        toast('Preferences & PIN updated');
-      } else {
-        toast('Preferences saved');
-      }
+      toast('Preferences saved');
       saveState(); renderAll();
     }
   });

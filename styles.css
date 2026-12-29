@@ -86,6 +86,55 @@ table { border-collapse: collapse; }
   -webkit-font-smoothing: antialiased;
 }
 
+.auth-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #FCF5F8;
+  color: #2B1420;
+}
+.auth-gate[hidden] { display: none; }
+.auth-card {
+  width: min(100%, 360px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding: 28px;
+  border: 1px solid #EED4DF;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 24px 54px -14px rgba(74, 18, 43, 0.24);
+}
+.auth-card img { align-self: center; border-radius: 15px; }
+.auth-card h1 { margin-top: 6px; text-align: center; font: 700 25px Georgia, serif; }
+.auth-card > p { text-align: center; color: #724D5F; }
+.auth-card label { margin-top: 8px; font-size: 13px; font-weight: 600; }
+.auth-card input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #DFB5C6;
+  border-radius: 12px;
+  background: #F9EBF0;
+  text-align: center;
+  font-size: 22px;
+  letter-spacing: .35em;
+}
+.auth-card button {
+  padding: 12px;
+  border: 0;
+  border-radius: 12px;
+  background: #B8336A;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+.auth-card .auth-local-button { background: #F9EBF0; color: #724D5F; }
+.auth-card .auth-error { min-height: 18px; color: #B42348; font-size: 13px; }
+
 .font-display {
   font-family: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
   letter-spacing: -0.02em;

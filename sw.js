@@ -1,14 +1,16 @@
-const CACHE_NAME = 'berry-life-os-v2';
+const CACHE_NAME = 'berry-life-os-v3';
 const ASSETS = [
   './',
   './index.html',
+  './auth.js',
   './styles.css',
   './app.js',
   './manifest.json',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './icons/icon-maskable-512.png',
+  './icons/maskable-512.png',
+  './icons/maskable-192.png',
   './icons/favicon-32.png'
 ];
 
@@ -28,6 +30,10 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  if (new URL(event.request.url).pathname.startsWith('/api/')) {
+    event.respondWith(fetch(event.request));
+    return;
+  }
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;

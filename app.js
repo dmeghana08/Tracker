@@ -153,15 +153,7 @@
   ===================================================================== */
   const STORAGE_KEY = 'berry_life_os_v2';
   const DEVICE_KEY = 'berry_device_id_v1';
-  const SUPABASE_URL = 'https://YOUR_PROJECT_ID.supabase.co';
-  const SUPABASE_KEY = 'YOUR_PUBLISHABLE_OR_ANON_KEY';
-  const VAULT_ID = 'primary';
-
-  const sb = (window.supabase && SUPABASE_URL.startsWith('https://') && !SUPABASE_URL.includes('YOUR_PROJECT_ID'))
-    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-        auth: { persistSession: false, autoRefreshToken: false }
-      })
-    : null;
+  const syncEnabled = window.__TRACKER_SYNC_ENABLED === true;
 
   function buildEmptyState() {
     const now = new Date().toISOString();
@@ -387,15 +379,20 @@
   let sbApplyingRemote = false;
 
   async function sbPushNow() {
-    if (!sb || sbApplyingRemote || !isOnline) return;
+    if (!syncEnabled || sbApplyingRemote || !isOnline) return;
     const payload = buildSnapshotPayload(state);
-    const { error } = await sb
-      .from('single_vault')
-      .upsert(
-        { id: VAULT_ID, state_json: payload, updated_at: new Date().toISOString() },
-        { onConflict: 'id' }
-      );
-    if (error) toast('Cloud save failed: ' + error.message, 'warn');
+    try {
+      const response = await fetch('./api/vault', {
+        method: 'PUT',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) throw new Error(`Request failed (${response.status})`);
+    } catch (error) {
+      toast('Cloud save failed: ' + error.message, 'warn');
+    }
   }
 
   function saveState() {
@@ -405,32 +402,39 @@
       state.meta.updatedAt = now;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (_) {}
-    if (sb && !sbApplyingRemote) {
+    if (syncEnabled && !sbApplyingRemote) {
       clearTimeout(sbPushTimer);
       sbPushTimer = setTimeout(sbPushNow, 800);
     }
   }
 
   async function sbPullState() {
-    if (!sb || !isOnline) return;
-    const { data, error } = await sb
-      .from('single_vault')
-      .select('state_json')
-      .eq('id', VAULT_ID)
-      .maybeSingle();
-    if (error) return;
+    if (!syncEnabled || !isOnline) return;
+    try {
+      const response = await fetch('./api/vault', {
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      if (!response.ok) throw new Error(`Request failed (${response.status})`);
+      const data = await response.json();
 
-    const localPin = state.meta.pin || '1234';
-    const localLocked = state.meta.privacyLocked;
-    if (data?.state_json) {
-      sbApplyingRemote = true;
-      state = mergeStates(state, data.state_json);
-      state.meta.pin = localPin;
-      state.meta.privacyLocked = localLocked;
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
-      sbApplyingRemote = false;
-    } else {
-      await sbPushNow();
+      const localPin = state.meta.pin || '1234';
+      const localLocked = state.meta.privacyLocked;
+      if (data?.stateJson) {
+        sbApplyingRemote = true;
+        try {
+          state = mergeStates(state, data.stateJson);
+          state.meta.pin = localPin;
+          state.meta.privacyLocked = localLocked;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } finally {
+          sbApplyingRemote = false;
+        }
+      } else {
+        await sbPushNow();
+      }
+    } catch (error) {
+      toast('Cloud load failed: ' + error.message, 'warn');
     }
   }
 
@@ -626,7 +630,7 @@
         <img src="./icons/icon-192.png" alt="Berry Life OS" class="app-icon-img" />
         <div class="min-w-0">
           <div class="font-display font-bold text-[17px] leading-tight">Berry Life OS</div>
-          <div class="text-[12px]" style="color:var(--ink-faint)">${sb ? 'Supabase Sync' : 'Local Mode'}</div>
+          <div class="text-[12px]" style="color:var(--ink-faint)">${syncEnabled ? 'Supabase Sync' : 'Local Mode'}</div>
         </div>
       </div>
       <button data-action="open-quickadd" class="btn-primary w-full py-2.5 px-3 flex items-center justify-center gap-2 text-[13.5px]">${icon('plus', 16)} <span>Quick Add</span></button>

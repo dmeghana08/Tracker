@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Daily Tracker" />
+  <title>Daily Tracker</title>
+  <style>
+    :root {
+      --bg: #f5f5f7;
+      --card: #ffffff;
+      --text: #1d1d1f;
+      --muted: #6e6e73;
+      --accent: #0071e3;
+      --accent-soft: #e8f2fc;
+      --ok: #248a3d;
+      --ok-soft: #e9f7ed;
+      --warn: #b25000;
+      --border: #e5e5ea;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 90px;
+    }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(245,245,247,0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 18px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    header h1 { margin: 0; font-size: 20px; font-weight: 700; }
+    .header-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    input[type="date"], select, input[type="text"], input[type="number"], textarea {
+      font: inherit;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+    }
+    button {
+      font: inherit; font-weight: 600;
+      border: none; border-radius: 10px;
+      padding: 8px 12px; cursor: pointer;
+      background: var(--card); color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.small { padding: 6px 10px; font-size: 13px; }
+    main { max-width: 980px; margin: 18px auto; padding: 0 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 16px; font-weight: 700; }
+    .check-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
+      margin-bottom: 8px; background: #fafafa; cursor: pointer;
+    }
+    .check-row.done { background: var(--ok-soft); border-color: #b7e4c2; color: var(--ok); font-weight: 600; }
+    .check-row input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--ok); }
+    label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+    label.field input, label.field select, label.field textarea { color: var(--text); width: 100%; }
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .pill {
+      padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--card); font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); }
+    th { font-size: 12px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.03em; }
+    .summary-bar {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px; margin-bottom: 14px;
+    }
+    .stat { background: var(--accent-soft); padding: 12px; border-radius: 12px; }
+    .stat .label { font-size: 12px; color: var(--muted); }
+    .stat .val { font-size: 19px; font-weight: 700; margin-top: 2px; }
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+      background: rgba(255,255,255,0.94);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+    }
+    .nav-btn {
+      border: none; background: transparent; padding: 8px 4px;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      font-size: 12px; font-weight: 600; color: var(--muted);
+    }
+    .nav-btn.active { color: var(--accent); }
+    .nav-btn .ico { font-size: 20px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .row-flex { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1 id="pageTitle">Selfcare</h1>
+  <div class="header-controls">
+    <input type="date" id="datePicker" />
+    <button class="small" onclick="exportData()">Export JSON</button>
+    <button class="small" onclick="document.getElementById('importFile').click()">Import</button>
+    <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)" />
+  </div>
+</header>
+
+<main>
+  <!-- 1. SELFCARE -->
+  <section id="tab-selfcare" class="tab-panel active">
+    <div class="grid">
+      <div class="card">
+        <h2>Daily Routine</h2>
+        <div id="selfcareChecks"></div>
+      </div>
+      <div class="card">
+        <h2>Dates (Last Done)</h2>
+        <p class="muted">Track Salon & Selfcare treatments</p>
+        <div id="salonDates"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. BUDGET -->
+  <section id="tab-budget" class="tab-panel">
+    <div class="summary-bar" id="budgetStats"></div>
+    <div class="card">
+      <div class="row-flex" style="justify-content:space-between; margin-bottom:10px;">
+        <h2 style="margin:0;">Monthly Bills & EMIs</h2>
+        <input type="month" id="monthPicker" onchange="renderBudget()" />
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Paid</th>
+              <th>Expense</th>
+              <th>Due Date</th>
+              <th>Total (₹)</th>
+              <th>My Share (₹)</th>
+              <th>A Share (₹)</th>
+              <th>Paid Date</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="budgetBody"></tbody>
+        </table>
+      </div>
+      <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;">
+      <div class="row-flex">
+        <input type="text" id="bName" placeholder="Expense name" style="flex:2; min-width:130px;" />
+        <input type="text" id="bDue" placeholder="Due (e.g. 05/01/27)" style="flex:1; min-width:100px;" />
+        <input type="number" id="bTotal" placeholder="Total ₹" style="width:100px;" />
+        <input type="number" id="bMy" placeholder="My share" style="width:100px;" />
+        <input type="number" id="bA" placeholder="A share" style="width:100px;" />
+        <button class="primary" onclick="addBudgetItem()">+ Add</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. MEALS & MEDS -->
+  <section id="tab-meals" class="tab-panel">
+    <div class="grid">
+      <div class="card">
+        <h2>Morning Habits & Status</h2>
+        <div id="mealChecks"></div>
+        <label class="field">Meal Tag
+          <div class="pills" id="mealTagPills"></div>
+        </label>
+        <div class="row-flex">
+          <label class="field" style="flex:1;">Water (L)<input type="text" id="mWater" placeholder="e.g. 2L" onchange="saveMealField('water', this.value)" /></label>
+          <label class="field" style="flex:1;">Coffees<input type="number" id="mCoffees" placeholder="0" onchange="saveMealField('coffees', this.value)" /></label>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Meals Log</h2>
+        <label class="field">Breakfast<input type="text" id="mBreakfast" onchange="saveMealField('breakfast', this.value)" /></label>
+        <label class="field">Lunch<input type="text" id="mLunch" onchange="saveMealField('lunch', this.value)" /></label>
+        <label class="field">Dinner<input type="text" id="mDinner" onchange="saveMealField('dinner', this.value)" /></label>
+        <label class="field">Snacks<input type="text" id="mSnacks" onchange="saveMealField('snacks', this.value)" /></label>
+        <label class="field">Meds / Supplements<input type="text" id="mMeds" placeholder="e.g. Vitamin D, Iron" onchange="saveMealField('meds', this.value)" /></label>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. WORKOUT -->
+  <section id="tab-workout" class="tab-panel">
+    <div class="grid">
+      <div class="card">
+        <h2>Daily Activity</h2>
+        <div id="workoutChecks"></div>
+      </div>
+      <div class="card">
+        <h2>Workout Details</h2>
+        <label class="field">Workout Type
+          <div class="pills" id="workoutTypePills"></div>
+        </label>
+        <label class="field">Type of Cardio<input type="text" id="wCardio" placeholder="e.g. Walkpad, outdoor walk" onchange="saveWorkoutField('cardio', this.value)" /></label>
+        <div class="row-flex">
+          <label class="field" style="flex:1;">Steps<input type="text" id="wSteps" placeholder="e.g. 8,500" onchange="saveWorkoutField('steps', this.value)" /></label>
+          <label class="field" style="flex:1;">Sleep<input type="text" id="wSleep" placeholder="e.g. 7.5h" onchange="saveWorkoutField('sleep', this.value)" /></label>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="bottom-nav">
+  <button class="nav-btn active" data-tab="selfcare" onclick="switchTab('selfcare')"><span class="ico">✨</span>Selfcare</button>
+  <button class="nav-btn" data-tab="budget" onclick="switchTab('budget')"><span class="ico">₹</span>Budget</button>
+  <button class="nav-btn" data-tab="meals" onclick="switchTab('meals')"><span class="ico">🥗</span>Meals</button>
+  <button class="nav-btn" data-tab="workout" onclick="switchTab('workout')"><span class="ico">🏋️</span>Workout</button>
+</nav>
+
+<script>
+const STORAGE_KEY = 'meghana_daily_tracker_v1';
+
+const SELFCARE_ITEMS = ['AM Skincare', 'PM Skincare', 'Hair Care', 'Body Care', 'Lip / Nail Care', 'Tools / Gua Sha'];
+const SALON_ITEMS = ['Massage', 'Mani', 'Pedi', 'Hair Spa', 'Nails', 'Wax', 'Skin/Hair Appt'];
+const MEAL_CHECKS = ['Amla Drink', 'Soaked Nuts', 'Ginger Cinnamon Water', 'No Junk/Sugar'];
+const MEAL_TAGS = ['Healthy', 'HomeMade', 'Non-Healthy', 'Cheat'];
+const WORKOUT_CHECKS = ['Stretching', 'Meditation', 'Core', '10k Steps', 'Badminton'];
+const WORKOUT_TYPES = ['Rest', 'Push', 'Pull', 'Legs', 'Others'];
+
+const DEFAULT_BUDGET_ITEMS = [
+  { id: 1, name: 'Rent', due: '01', total: 28000, my: 14000, a: 14000, paid: false, paidDate: '' },
+  { id: 2, name: 'Furlenco', due: '07', total: 6674, my: 3337, a: 3337, paid: false, paidDate: '' },
+  { id: 3, name: 'Maid', due: '30', total: 2800, my: 1400, a: 1400, paid: false, paidDate: '' },
+  { id: 4, name: 'Electricity + Water', due: '30', total: 3000, my: 1500, a: 1500, paid: false, paidDate: '' },
+  { id: 5, name: 'Axis PL', due: '05', total: 19295, my: 19295, a: 0, paid: false, paidDate: '' },
+  { id: 6, name: 'HDFC PL', due: '07', total: 10884, my: 10884, a: 0, paid: false, paidDate: '' },
+  { id: 7, name: 'Fibe', due: '04', total: 6273, my: 6273, a: 0, paid: false, paidDate: '' },
+  { id: 8, name: 'LazyPay Loan', due: '03', total: 10815, my: 10815, a: 0, paid: false, paidDate: '' },
+  { id: 9, name: 'Zype', due: '05', total: 8952, my: 8952, a: 0, paid: false, paidDate: '' },
+  { id: 10, name: 'Moneyview', due: '05', total: 7774, my: 7774, a: 0, paid: false, paidDate: '' },
+  { id: 11, name: 'Stashfin', due: '05', total: 4810, my: 4810, a: 0, paid: false, paidDate: '' },
+  { id: 12, name: 'Hema', due: '01', total: 15000, my: 15000, a: 0, paid: false, paidDate: '' },
+  { id: 13, name: 'Dannala', due: '01', total: 10000, my: 10000, a: 0, paid: false, paidDate: '' }
+];
+
+function loadDB() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { selfcare: {}, salon: {}, budget: {}, meals: {}, workout: {} };
+  } catch { return { selfcare: {}, salon: {}, budget: {}, meals: {}, workout: {} }; }
+}
+function saveDB(db) { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); }
+
+let db = loadDB();
+const todayISO = new Date().toISOString().slice(0, 10);
+const datePicker = document.getElementById('datePicker');
+const monthPicker = document.getElementById('monthPicker');
+datePicker.value = todayISO;
+monthPicker.value = todayISO.slice(0, 7);
+datePicker.addEventListener('change', renderAll);
+
+function getDate() { return datePicker.value; }
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  document.querySelector(`[data-tab="${tab}"]`).classList.add('active');
+  const titles = { selfcare: 'Selfcare', budget: 'Budget', meals: 'Meals & Meds', workout: 'Workout' };
+  document.getElementById('pageTitle').textContent = titles[tab];
+}
+
+function renderCheckList(elId, items, stateObj, onToggle) {
+  const el = document.getElementById(elId);
+  el.innerHTML = '';
+  items.forEach(item => {
+    const done = !!stateObj[item];
+    const row = document.createElement('label');
+    row.className = 'check-row' + (done ? ' done' : '');
+    row.innerHTML = `<span>${item}</span><input type="checkbox" ${done ? 'checked' : ''}>`;
+    row.querySelector('input').addEventListener('change', (e) => {
+      onToggle(item, e.target.checked);
+      saveDB(db);
+      renderAll();
+    });
+    el.appendChild(row);
+  });
+}
+
+function renderSelfcare() {
+  const d = getDate();
+  if (!db.selfcare[d]) db.selfcare[d] = {};
+  renderCheckList('selfcareChecks', SELFCARE_ITEMS, db.selfcare[d], (k, v) => db.selfcare[d][k] = v);
+
+  const salonEl = document.getElementById('salonDates');
+  salonEl.innerHTML = '';
+  SALON_ITEMS.forEach(item => {
+    const row = document.createElement('label');
+    row.className = 'field';
+    row.innerHTML = `${item}<input type="date" value="${db.salon[item] || ''}" />`;
+    row.querySelector('input').addEventListener('change', e => {
+      db.salon[item] = e.target.value;
+      saveDB(db);
+    });
+    salonEl.appendChild(row);
+  });
+}
+
+function ensureMonthBudget(m) {
+  if (!db.budget[m]) {
+    db.budget[m] = DEFAULT_BUDGET_ITEMS.map(x => ({ ...x, id: Date.now() + Math.random() }));
+    saveDB(db);
+  }
+}
+
+function renderBudget() {
+  const m = monthPicker.value;
+  ensureMonthBudget(m);
+  const list = db.budget[m];
+  const body = document.getElementById('budgetBody');
+  body.innerHTML = '';
+
+  let total = 0, myTotal = 0, aTotal = 0, pendingMy = 0;
+  list.forEach((item, idx) => {
+    total += Number(item.total || 0);
+    myTotal += Number(item.my || 0);
+    aTotal += Number(item.a || 0);
+    if (!item.paid) pendingMy += Number(item.my || 0);
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input type="checkbox" ${item.paid ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--ok);"></td>
+      <td>${item.name}</td>
+      <td>${item.due}</td>
+      <td>₹${Number(item.total || 0).toLocaleString('en-IN')}</td>
+      <td>₹${Number(item.my || 0).toLocaleString('en-IN')}</td>
+      <td>${item.a ? '₹' + Number(item.a).toLocaleString('en-IN') : '-'}</td>
+      <td>${item.paidDate || ''}</td>
+      <td><button class="small" onclick="delBudgetItem(${idx})">✕</button></td>
+    `;
+    tr.querySelector('input').addEventListener('change', e => {
+      item.paid = e.target.checked;
+      item.paidDate = item.paid ? todayISO : '';
+      saveDB(db);
+      renderBudget();
+    });
+    body.appendChild(tr);
+  });
+
+  document.getElementById('budgetStats').innerHTML = `
+    <div class="stat"><div class="label">Total Bills</div><div class="val">₹${total.toLocaleString('en-IN')}</div></div>
+    <div class="stat"><div class="label">My Share</div><div class="val">₹${myTotal.toLocaleString('en-IN')}</div></div>
+    <div class="stat"><div class="label">A Share</div><div class="val">₹${aTotal.toLocaleString('en-IN')}</div></div>
+    <div class="stat"><div class="label">Pending (My Share)</div><div class="val" style="color:${pendingMy ? 'var(--warn)' : 'var(--ok)'}">₹${pendingMy.toLocaleString('en-IN')}</div></div>
+  `;
+}
+
+function addBudgetItem() {
+  const m = monthPicker.value;
+  ensureMonthBudget(m);
+  const name = document.getElementById('bName').value.trim();
+  if (!name) return;
+  const total = Number(document.getElementById('bTotal').value || 0);
+  const my = Number(document.getElementById('bMy').value || total);
+  const a = Number(document.getElementById('bA').value || 0);
+  const due = document.getElementById('bDue').value.trim() || '-';
+  db.budget[m].push({ id: Date.now(), name, due, total, my, a, paid: false, paidDate: '' });
+  saveDB(db);
+  ['bName','bDue','bTotal','bMy','bA'].forEach(id => document.getElementById(id).value = '');
+  renderBudget();
+}
+
+function delBudgetItem(idx) {
+  const m = monthPicker.value;
+  db.budget[m].splice(idx, 1);
+  saveDB(db);
+  renderBudget();
+}
+
+function renderMeals() {
+  const d = getDate();
+  if (!db.meals[d]) db.meals[d] = { checks: {}, tag: '' };
+  renderCheckList('mealChecks', MEAL_CHECKS, db.meals[d].checks, (k, v) => db.meals[d].checks[k] = v);
+
+  const pills = document.getElementById('mealTagPills');
+  pills.innerHTML = '';
+  MEAL_TAGS.forEach(tag => {
+    const b = document.createElement('button');
+    b.className = 'pill' + (db.meals[d].tag === tag ? ' active' : '');
+    b.textContent = tag;
+    b.onclick = () => { db.meals[d].tag = tag; saveDB(db); renderMeals(); };
+    pills.appendChild(b);
+  });
+
+  document.getElementById('mWater').value = db.meals[d].water || '';
+  document.getElementById('mCoffees').value = db.meals[d].coffees || '';
+  document.getElementById('mBreakfast').value = db.meals[d].breakfast || '';
+  document.getElementById('mLunch').value = db.meals[d].lunch || '';
+  document.getElementById('mDinner').value = db.meals[d].dinner || '';
+  document.getElementById('mSnacks').value = db.meals[d].snacks || '';
+  document.getElementById('mMeds').value = db.meals[d].meds || '';
+}
+
+function saveMealField(k, v) {
+  const d = getDate();
+  if (!db.meals[d]) db.meals[d] = { checks: {}, tag: '' };
+  db.meals[d][k] = v;
+  saveDB(db);
+}
+
+function renderWorkout() {
+  const d = getDate();
+  if (!db.workout[d]) db.workout[d] = { checks: {}, type: 'Rest' };
+  renderCheckList('workoutChecks', WORKOUT_CHECKS, db.workout[d].checks, (k, v) => db.workout[d].checks[k] = v);
+
+  const pills = document.getElementById('workoutTypePills');
+  pills.innerHTML = '';
+  WORKOUT_TYPES.forEach(t => {
+    const b = document.createElement('button');
+    b.className = 'pill' + (db.workout[d].type === t ? ' active' : '');
+    b.textContent = t;
+    b.onclick = () => { db.workout[d].type = t; saveDB(db); renderWorkout(); };
+    pills.appendChild(b);
+  });
+
+  document.getElementById('wCardio').value = db.workout[d].cardio || '';
+  document.getElementById('wSteps').value = db.workout[d].steps || '';
+  document.getElementById('wSleep').value = db.workout[d].sleep || '';
+}
+
+function saveWorkoutField(k, v) {
+  const d = getDate();
+  if (!db.workout[d]) db.workout[d] = { checks: {}, type: 'Rest' };
+  db.workout[d][k] = v;
+  saveDB(db);
+}
+
+function exportData() {
+  const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `daily-tracker-backup-${todayISO}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importData(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      db = JSON.parse(reader.result);
+      saveDB(db);
+      renderAll();
+      alert('Backup imported!');
+    } catch { alert('Invalid backup file.'); }
+  };
+  reader.readAsText(file);
+}
+
+function renderAll() {
+  renderSelfcare();
+  renderBudget();
+  renderMeals();
+  renderWorkout();
+}
+
+renderAll();
+</script>
+</body>
+</html>

@@ -20,10 +20,6 @@ export function getRuntimeConfig(env) {
   if (new TextEncoder().encode(env.SESSION_SECRET).length < 32) {
     throw new Error('SESSION_SECRET must be at least 32 bytes.');
   }
-  if (!env.LOGIN_RATE_LIMITER || typeof env.LOGIN_RATE_LIMITER.limit !== 'function') {
-    throw new Error('LOGIN_RATE_LIMITER binding is missing.');
-  }
-
   const databaseUrl = new URL(env.SUPABASE_URL);
   if (
     databaseUrl.protocol !== 'https:'
@@ -41,7 +37,6 @@ export function getRuntimeConfig(env) {
     sessionSecret: env.SESSION_SECRET,
     databaseUrl: databaseUrl.origin,
     serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
-    rateLimiter: env.LOGIN_RATE_LIMITER,
   };
 }
 

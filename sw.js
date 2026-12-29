@@ -1,4 +1,4 @@
-const CACHE_NAME = 'berry-life-os-v4';
+const CACHE_NAME = 'berry-life-os-v5';
 const ASSETS = [
   './',
   './index.html',
@@ -13,6 +13,13 @@ const ASSETS = [
   './icons/maskable-192.png',
   './icons/favicon-32.png'
 ];
+const APP_SHELL_PATHS = new Set([
+  '/',
+  '/index.html',
+  '/auth.js',
+  '/app.js',
+  '/styles.css',
+]);
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -30,8 +37,23 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  if (new URL(event.request.url).pathname.startsWith('/api/')) {
+  const url = new URL(event.request.url);
+  if (url.pathname.startsWith('/api/')) {
     event.respondWith(fetch(event.request));
+    return;
+  }
+  if (event.request.mode === 'navigate' || APP_SHELL_PATHS.has(url.pathname)) {
+    event.respondWith(
+      fetch(event.request).then((res) => {
+        if (res && res.status === 200 && res.type === 'basic') {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }
+        return res;
+      }).catch(() =>
+        caches.match(event.request).then((cached) => cached || caches.match('./index.html'))
+      )
+    );
     return;
   }
   event.respondWith(

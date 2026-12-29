@@ -2284,11 +2284,24 @@
         <div class="grid lg:grid-cols-3 gap-4">
           <div class="card p-5 space-y-2.5">
             <h3 class="font-display font-bold text-[18px]">Pet Care</h3>
+            <form data-submit="add-pet" class="grid grid-cols-2 gap-2 pb-1">
+              <input name="name" required class="input col-span-2" placeholder="Pet name" />
+              <input name="feeding" class="input col-span-2" placeholder="Feeding notes (optional)" />
+              <label class="text-[11px] space-y-1" style="color:var(--ink-muted)">Grooming
+                <input name="grooming" type="date" class="input" />
+              </label>
+              <label class="text-[11px] space-y-1" style="color:var(--ink-muted)">Deworming
+                <input name="dewormDue" type="date" class="input" />
+              </label>
+              <input name="monthlyExpense" type="number" min="0" step="0.01" class="input col-span-2" placeholder="Average monthly spend (optional)" />
+              <button type="submit" class="btn-soft col-span-2 px-3 py-1.5 text-[12px]">Add Pet</button>
+            </form>
             ${hp.pets.length ? hp.pets.map(pt => `
               <div class="p-3.5 rounded-xl border space-y-1.5 text-[13px]" style="background:var(--bg-soft);border-color:var(--border)">
                 <div class="font-display font-bold text-[16px]">${esc(pt.name)}</div>
                 ${pt.feeding ? `<div><strong>Feeding:</strong> ${esc(pt.feeding)}</div>` : ''}
                 ${pt.grooming ? `<div><strong>Grooming:</strong> ${fmtDate(pt.grooming)}</div>` : ''}
+                ${pt.dewormDue ? `<div><strong>Deworming:</strong> ${fmtDate(pt.dewormDue)}</div>` : ''}
                 ${pt.monthlyExpense ? `<div><strong>Avg Monthly Spend:</strong> <span class="num">${fmtCurrency(pt.monthlyExpense)}</span></div>` : ''}
               </div>
             `).join('') : `<div class="text-[13px] py-4 text-center" style="color:var(--ink-faint)">No pets added yet.</div>`}
@@ -2296,6 +2309,19 @@
 
           <div class="card p-5 space-y-2.5">
             <h3 class="font-display font-bold text-[18px]">Travel & Packing</h3>
+            <form data-submit="add-trip" class="space-y-2 pb-1">
+              <input name="trip" required class="input" placeholder="Trip name or destination" />
+              <div class="grid grid-cols-2 gap-2">
+                <label class="text-[11px] space-y-1" style="color:var(--ink-muted)">Start date
+                  <input name="startISO" type="date" required class="input" />
+                </label>
+                <label class="text-[11px] space-y-1" style="color:var(--ink-muted)">End date
+                  <input name="endISO" type="date" class="input" />
+                </label>
+              </div>
+              <textarea name="packing" rows="2" class="input" placeholder="Packing list (one item per line)"></textarea>
+              <button type="submit" class="btn-soft w-full px-3 py-1.5 text-[12px]">Add Trip</button>
+            </form>
             ${hp.travel.length ? hp.travel.map(tr => `
               <div class="p-3 rounded-xl border space-y-2" style="background:var(--bg-soft);border-color:var(--border)">
                 <div class="font-semibold">${esc(tr.trip)}</div>
@@ -2312,6 +2338,12 @@
 
           <div class="card p-5 space-y-2.5">
             <h3 class="font-display font-bold text-[18px]">Birthdays & Social</h3>
+            <form data-submit="add-birthday" class="space-y-2 pb-1">
+              <input name="name" required class="input" placeholder="Name" />
+              <input name="date" type="date" required class="input" aria-label="Birthday date" />
+              <input name="giftIdea" class="input" placeholder="Gift idea (optional)" />
+              <button type="submit" class="btn-soft w-full px-3 py-1.5 text-[12px]">Add Birthday</button>
+            </form>
             ${hp.birthdays.length ? hp.birthdays.map(b => `
               <div class="p-3 rounded-xl border flex justify-between items-center gap-2" style="background:var(--bg-soft);border-color:var(--border)">
                 <div><div class="font-medium text-[13.5px]">${esc(b.name)}</div>${b.giftIdea ? `<div class="text-[12px]" style="color:var(--ink-faint)">Gift: ${esc(b.giftIdea)}</div>` : ''}</div>
@@ -3300,6 +3332,43 @@
       const every = parseInt(val('every'), 10) || 5;
       state.dbs.homepets.plants.push({ id: uid('pl'), name: val('name'), waterEveryDays: every, lastWatered: todayISO(), nextDue: addDaysISO(todayISO(), every) });
       saveState(); renderAll(); toast('Plant schedule added!');
+    } else if (kind === 'add-pet') {
+      state.dbs.homepets.pets.push({
+        id: uid('pet'),
+        name: val('name'),
+        feeding: val('feeding'),
+        grooming: val('grooming'),
+        dewormDue: val('dewormDue'),
+        monthlyExpense: parseFloat(val('monthlyExpense')) || 0,
+      });
+      saveState(); renderAll(); toast('Pet added!');
+    } else if (kind === 'add-trip') {
+      const startISO = val('startISO');
+      const endISO = val('endISO');
+      if (endISO && endISO < startISO) {
+        toast('Trip end date must be on or after the start date.');
+        return;
+      }
+      const packing = val('packing').split(/\r?\n/).map(text => text.trim()).filter(Boolean)
+        .map(text => ({ id: uid('pk'), text, done: false }));
+      const dates = endISO ? `${fmtDate(startISO)} – ${fmtDate(endISO)}` : fmtDate(startISO);
+      state.dbs.homepets.travel.push({
+        id: uid('trip'),
+        trip: val('trip'),
+        startISO,
+        endISO,
+        dates,
+        packing,
+      });
+      saveState(); renderAll(); toast('Trip added!');
+    } else if (kind === 'add-birthday') {
+      state.dbs.homepets.birthdays.push({
+        id: uid('bday'),
+        name: val('name'),
+        date: val('date'),
+        giftIdea: val('giftIdea'),
+      });
+      saveState(); renderAll(); toast('Birthday added!');
     } else if (kind === 'add-note') {
       state.dbs.journal.notes.unshift({ id: uid('nt'), title: val('title'), category: val('category'), body: val('body') });
       saveState(); renderAll(); toast('Note saved!');

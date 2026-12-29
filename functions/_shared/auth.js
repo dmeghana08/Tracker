@@ -7,6 +7,18 @@ const CONFIG_KEYS = [
   'SUPABASE_SERVICE_ROLE_KEY',
 ];
 
+export function getRuntimeConfigStatus(env) {
+  return Object.fromEntries(
+    CONFIG_KEYS.map((key) => [
+      key,
+      {
+        present: typeof env[key] === 'string' && env[key].length > 0,
+        length: typeof env[key] === 'string' ? env[key].length : 0,
+      },
+    ])
+  );
+}
+
 export function getRuntimeConfig(env) {
   const hasAnyConfig = CONFIG_KEYS.some((key) => Boolean(env[key]));
   if (!hasAnyConfig) return { configured: false };
